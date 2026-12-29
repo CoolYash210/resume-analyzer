@@ -565,7 +565,7 @@
 
     const SAMPLE_RESUME = `YASH SHARMA
 Aspiring Software Engineer | BCA (AI & ML) Student
-Delhi, India | yash.example@email.com | +91 98765 43210
+Delhi, India | yash.example@email.com | +91 00000 00000
 GitHub: github.com/CoolYash210
 
 SUMMARY
@@ -578,11 +578,11 @@ PROJECTS
 Gravity Bloom — Browser Game
 - Built and published a responsive HTML5 game using JavaScript and Canvas.
 - Implemented waves, scoring, power-ups, local best-score storage, pause controls, and mobile touch support.
-- Improved gameplay pacing and increased seed speed by 18% per wave based on play testing.
+- Improved gameplay pacing and wave difficulty based on play testing.
 
 Expense Tracker — Personal Finance Web App
 - Developed a mobile-responsive expense tracker with income, expenses, categories, filters, CSV export, and localStorage.
-- Designed category summaries that reduced manual monthly expense review time by 40%.
+- Designed category summaries for quick monthly expense review.
 - Added input validation and accessible labels for safer, clearer data entry.
 
 Study Planner — Student Productivity App
@@ -645,6 +645,7 @@ Nice to have:
 
     function normalize(text) {
       return ` ${text.toLowerCase()
+        .replace(/c\+\+/g, ' cpp ').replace(/c#/g, ' csharp ')
         .replace(/[’‘]/g, "'")
         .replace(/[_/\\|()[\]{}:;,"!?*+=<>~`^%$@-]/g, ' ')
         .replace(/\s+/g, ' ')
@@ -653,6 +654,7 @@ Nice to have:
 
     function normalizeTerm(term) {
       return term.toLowerCase()
+        .replace(/c\+\+/g, ' cpp ').replace(/c#/g, ' csharp ')
         .replace(/[’‘]/g, "'")
         .replace(/[_/\\|()[\]{}:;,"!?*+=<>~`^%$@-]/g, ' ')
         .replace(/\s+/g, ' ')
@@ -1003,7 +1005,7 @@ Nice to have:
     }
 
     async function copyReport() {
-      if (!latestReport) return;
+      if (!latestReport) { showMessage('Inputs changed since the last analysis — click “Analyze resume” again, then copy the fresh report.', 'warn'); return; }
       try {
         await navigator.clipboard.writeText(latestReport);
         showMessage('Improvement report copied to your clipboard.', 'success');
