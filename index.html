@@ -296,6 +296,7 @@
 
           <div class="report-actions">
             <button class="secondary" id="copyBtn" type="button">Copy improvement report</button>
+            <button class="ghost" id="downloadBtn" type="button">⬇ Download report (.txt)</button>
             <button class="ghost" id="topBtn" type="button">Edit inputs ↑</button>
           </div>
         </article>
@@ -633,8 +634,8 @@ Nice to have:
     }
 
     function updateCounts() {
-      $('resumeCount').textContent = `${wordCount(resumeInput.value).toLocaleString()} words`;
-      $('jobCount').textContent = `${wordCount(jobInput.value).toLocaleString()} words`;
+      $('resumeCount').textContent = `${wordCount(resumeInput.value.slice(0, 80000)).toLocaleString()} words`;
+      $('jobCount').textContent = `${wordCount(jobInput.value.slice(0, 80000)).toLocaleString()} words`;
     }
 
     function escapeHtml(value) {
@@ -915,9 +916,12 @@ Nice to have:
       message.textContent = '';
     }
 
+    const MAX_ANALYZE_CHARS = 80000;
     function analyze() {
-      const resume = resumeInput.value.trim();
-      const job = jobInput.value.trim();
+      const rawResume = resumeInput.value, rawJob = jobInput.value;
+      const truncated = rawResume.length > MAX_ANALYZE_CHARS || rawJob.length > MAX_ANALYZE_CHARS;
+      const resume = rawResume.slice(0, MAX_ANALYZE_CHARS).trim();
+      const job = rawJob.slice(0, MAX_ANALYZE_CHARS).trim();
 
       if (wordCount(resume) < 40 || wordCount(job) < 25) {
         results.classList.remove('show');
@@ -931,7 +935,7 @@ Nice to have:
       const resumeSkillSet = new Set(resumeSkills);
       const matched = jobSkills.filter((skill) => resumeSkillSet.has(skill));
       const missing = jobSkills.filter((skill) => !resumeSkillSet.has(skill));
-      const keywordScore = jobSkills.length ? Math.round((matched.length / jobSkills.length) * 100) : 0;
+      const keywordScore = jobSkills.length ? Math.round((matched.length / jobSkills.length) * 100) : null; // unknown, not zero
 
       const sections = sectionChecks(resume);
       const contacts = contactChecks(resume);
@@ -946,12 +950,9 @@ Nice to have:
         Math.min(impact.metrics / 6, 1) * 42 +
         Math.min(impact.bullets / 10, 1) * 20
       );
-      const overall = Math.round(
-        keywordScore * 0.45 +
-        sectionScore * 0.22 +
-        impactScore * 0.21 +
-        contactScore * 0.12
-      );
+      const overall = keywordScore === null
+        ? Math.round((sectionScore * 0.22 + impactScore * 0.21 + contactScore * 0.12) / 0.55)
+        : Math.round(keywordScore * 0.45 + sectionScore * 0.22 + impactScore * 0.21 + contactScore * 0.12);
 
       const data = { resume, job, resumeSkills, jobSkills, matched, missing, sections, contacts, impact };
       const suggestions = buildSuggestions(data);
@@ -962,7 +963,8 @@ Nice to have:
       $('verdict').textContent = verdict;
       $('verdictCopy').textContent = verdictCopy;
 
-      setMetric('keywordMetric', 'keywordBar', keywordScore);
+      if (keywordScore === null) { $('keywordMetric').textContent = 'N/A'; $('keywordBar').style.width = '0%'; }
+      else setMetric('keywordMetric', 'keywordBar', keywordScore);
       setMetric('sectionMetric', 'sectionBar', sectionScore);
       setMetric('impactMetric', 'impactBar', impactScore);
       setMetric('contactMetric', 'contactBar', contactScore);
@@ -970,7 +972,7 @@ Nice to have:
       $('jobKeywordTotal').textContent = jobSkills.length;
       $('matchedTotal').textContent = matched.length;
       $('missingTotal').textContent = missing.length;
-      $('keywordPercent').textContent = `${keywordScore}%`;
+      $('keywordPercent').textContent = keywordScore === null ? '—' : `${keywordScore}%`;
       renderChips('matchedChips', matched, 'matched', 'No recognised job skills matched yet. Add relevant skills and project evidence.');
       renderChips('missingChips', missing, 'missing', jobSkills.length ? 'No missing recognised keywords. Great coverage.' : 'No recognised technical keywords were found in the job description.');
 
@@ -987,7 +989,7 @@ Nice to have:
       latestReport = [
         'RESUME ANALYZER REPORT',
         `Overall score: ${overall}/100 — ${verdict}`,
-        `Keyword match: ${keywordScore}% (${matched.length}/${jobSkills.length})`,
+        keywordScore === null ? 'Keyword match: N/A (no recognised skills in job post)' : `Keyword match: ${keywordScore}% (${matched.length}/${jobSkills.length})`,
         `Sections: ${sectionScore}% | Impact: ${impactScore}% | Contact links: ${contactScore}%`,
         '',
         `Matched keywords: ${matched.length ? matched.join(', ') : 'None'}`,
@@ -1000,7 +1002,8 @@ Nice to have:
       ].join('\n');
 
       results.classList.add('show');
-      showMessage('Analysis complete. Start with the missing keywords and priority improvements below.', 'success');
+      showMessage('Analysis complete. Start with the missing keywords and priority improvements below.' +
+        (truncated ? ' Note: very long input was trimmed to the first 80,000 characters for analysis.' : ''), 'success');
       results.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
@@ -1042,6 +1045,16 @@ Nice to have:
       resumeInput.focus();
     });
     $('copyBtn').addEventListener('click', copyReport);
+    $('downloadBtn').addEventListener('click', () => {
+      if (!latestReport) { showMessage('Inputs changed since the last analysis — click “Analyze resume” again, then download the fresh report.', 'warn'); return; }
+      const blob = new Blob([latestReport], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = 'resume-analyzer-report.txt';
+      document.body.appendChild(link); link.click(); link.remove();
+      URL.revokeObjectURL(url);
+      showMessage('Report downloaded as resume-analyzer-report.txt', 'success');
+    });
     $('topBtn').addEventListener('click', () => {
       document.querySelector('.workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
       resumeInput.focus({ preventScroll: true });
